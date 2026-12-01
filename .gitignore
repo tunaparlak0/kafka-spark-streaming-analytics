@@ -1,0 +1,23 @@
+# data (large; re-create with scripts/make_sample.py)
+data/raw/
+data/processed/
+data/output/
+
+# trained models and Spark checkpoints
+models/*
+!models/.gitkeep
+checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# misc
+.DS_Store
+*.log
+
+# IDE
+.idea/
+.vscode/
