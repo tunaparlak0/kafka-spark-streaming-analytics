@@ -44,6 +44,7 @@ DELAY_THRESHOLD_MIN = 15  # same label definition as in train_model.py
 
 # JSON message written by producer/producer.py
 SCHEMA = StructType([
+    StructField("SEQ", LongType()),            # row number in the CSV, unique per flight
     StructField("FL_DATE", StringType()),
     StructField("AIRLINE", StringType()),
     StructField("AIRLINE_CODE", StringType()),
@@ -67,6 +68,7 @@ DDL = [
     """CREATE TABLE IF NOT EXISTS predictions (
            id             BIGSERIAL PRIMARY KEY,
            batch_id       BIGINT NOT NULL,
+           seq            BIGINT,                 -- row number in the CSV (one per flight)
            kafka_ts       TIMESTAMPTZ NOT NULL,   -- when the producer sent the flight
            processed_at   TIMESTAMPTZ NOT NULL,   -- when Spark predicted it
            fl_date        DATE,
@@ -86,7 +88,9 @@ DDL = [
            actual_delayed INTEGER,                    -- 1/0, NULL if cancelled or diverted
            cancelled      INTEGER,
            diverted       INTEGER)""",
+    "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS seq BIGINT",   # tables made before seq existed
     "CREATE INDEX IF NOT EXISTS predictions_processed_at_idx ON predictions (processed_at)",
+    "CREATE INDEX IF NOT EXISTS predictions_seq_idx ON predictions (seq)",
     "CREATE INDEX IF NOT EXISTS predictions_batch_id_idx ON predictions (batch_id)",
     """CREATE TABLE IF NOT EXISTS batch_metrics (
            batch_id    BIGINT PRIMARY KEY,
@@ -143,6 +147,7 @@ def predict(batch: DataFrame, batch_id: int, started: datetime) -> DataFrame:
     arrived = (F.col("CANCELLED") == 0) & (F.col("DIVERTED") == 0) & F.col("ARR_DELAY").isNotNull()
     return model.transform(batch).select(
         F.lit(batch_id).cast("long").alias("batch_id"),
+        F.col("SEQ").alias("seq"),
         "kafka_ts",
         F.lit(started).cast("timestamp").alias("processed_at"),
         F.to_date("FL_DATE").alias("fl_date"),

@@ -86,8 +86,15 @@ Each message also carries the actual outcome of the flight (`ARR_DELAY`,
 next to the prediction so the dashboard can compare the predictions with what
 really happened.
 
-**Start a replay from scratch** (empties the topic, the predictions and the
-streaming checkpoint):
+**Restarts continue the replay.** Every message carries `SEQ`, the flight's
+row number in the CSV. When the producer starts it reads the last message of
+each partition and continues after the highest `SEQ`, and the streaming job
+continues from its checkpoint. So `docker compose stop` / `start`, a repeated
+`docker compose up -d` (with or without `--build`, which re-creates the
+containers) or a crash never sends or stores a flight twice.
+
+**Start a replay from scratch**, for example after changing `START_DATE` or
+`MAX_ROWS` (empties the topic, the predictions and the streaming checkpoint):
 
 ```bash
 docker compose down -v
@@ -97,6 +104,33 @@ docker compose up -d --build
 
 Stop everything with `docker compose down` (add `-v` to also delete the Kafka,
 PostgreSQL and Grafana data).
+
+## Checking the system
+
+Messages in Kafka (sum of the three partitions) and flights stored by Spark;
+the stored count trails Kafka by at most one micro-batch, and `duplicates`
+must be 0:
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic flights
+docker compose exec postgres psql -U spark -d analytics -c "SELECT count(*) AS stored, count(*) - count(DISTINCT seq) AS duplicates FROM predictions;"
+```
+
+When the whole of 2023 has been replayed, the streamed flights are exactly the
+offline test set, so the live metrics must equal the test metrics in
+`docs/results/model_metrics.json` (151,476 flights, precision 0.315, recall
+0.597, F1 0.412, accuracy 0.622):
+
+```bash
+docker compose exec postgres psql -U spark -d analytics -c "
+  WITH c AS (SELECT count(*) AS n,
+                    sum(CASE WHEN prediction = 1 AND actual_delayed = 1 THEN 1 ELSE 0 END)::float AS tp,
+                    sum(prediction)::float AS pp, sum(actual_delayed)::float AS ap,
+                    avg(CASE WHEN prediction = actual_delayed THEN 1.0 ELSE 0.0 END) AS acc
+             FROM predictions WHERE actual_delayed IS NOT NULL)
+  SELECT n, round((tp / pp)::numeric, 3) AS precision, round((tp / ap)::numeric, 3) AS recall,
+         round((2 * tp / (pp + ap))::numeric, 3) AS f1, round(acc::numeric, 3) AS accuracy FROM c;"
+```
 
 ## Streaming job
 
