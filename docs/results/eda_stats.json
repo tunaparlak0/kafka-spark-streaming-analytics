@@ -1,0 +1,450 @@
+{
+  "rows": 1000000,
+  "columns": 32,
+  "arrived_rows": 971345,
+  "cancelled_rate": 0.026351,
+  "diverted_rate": 0.002304,
+  "delayed_rate": 0.17685477353566448,
+  "airlines": 18,
+  "origin_airports": 380,
+  "date_range": [
+    "2019-01-01",
+    "2023-08-31"
+  ],
+  "missing_values": {
+    "DEP_TIME": 25855,
+    "DEP_DELAY": 25858,
+    "TAXI_OUT": 26224,
+    "WHEELS_OFF": 26224,
+    "WHEELS_ON": 26615,
+    "TAXI_IN": 26615,
+    "ARR_TIME": 26614,
+    "ARR_DELAY": 28655,
+    "CANCELLATION_CODE": 973649,
+    "CRS_ELAPSED_TIME": 7,
+    "ELAPSED_TIME": 28655,
+    "AIR_TIME": 28655,
+    "DELAY_DUE_CARRIER": 822038,
+    "DELAY_DUE_WEATHER": 822038,
+    "DELAY_DUE_NAS": 822038,
+    "DELAY_DUE_SECURITY": 822038,
+    "DELAY_DUE_LATE_AIRCRAFT": 822038
+  },
+  "arr_delay": {
+    "mean": 4.265135456506185,
+    "median": -7.0,
+    "std": 51.44798360632263,
+    "min": -96.0,
+    "max": 2934.0
+  },
+  "by_year": [
+    {
+      "YEAR": 2019,
+      "flights": 252302,
+      "cancel_rate": 0.017919001831138873,
+      "delay_rate": 0.18460642060030266
+    },
+    {
+      "YEAR": 2020,
+      "flights": 159945,
+      "cancel_rate": 0.06044577823626872,
+      "delay_rate": 0.09378708086127592
+    },
+    {
+      "YEAR": 2021,
+      "flights": 203646,
+      "cancel_rate": 0.017162134291859404,
+      "delay_rate": 0.16582798832359466
+    },
+    {
+      "YEAR": 2022,
+      "flights": 229600,
+      "cancel_rate": 0.026424216027874564,
+      "delay_rate": 0.20327536569834706
+    },
+    {
+      "YEAR": 2023,
+      "flights": 154507,
+      "cancel_rate": 0.016827716543587022,
+      "delay_rate": 0.2221143943595025
+    }
+  ],
+  "by_airline": [
+    {
+      "AIRLINE": "Endeavor Air Inc.",
+      "flights": 36711,
+      "delay_rate": 0.12560268039552178
+    },
+    {
+      "AIRLINE": "Horizon Air",
+      "flights": 6741,
+      "delay_rate": 0.13469811600652723
+    },
+    {
+      "AIRLINE": "Delta Air Lines Inc.",
+      "flights": 129730,
+      "delay_rate": 0.1383720033916596
+    },
+    {
+      "AIRLINE": "Republic Airline",
+      "flights": 45926,
+      "delay_rate": 0.15004572573270042
+    },
+    {
+      "AIRLINE": "SkyWest Airlines Inc.",
+      "flights": 111492,
+      "delay_rate": 0.15364331073081477
+    },
+    {
+      "AIRLINE": "Hawaiian Airlines Inc.",
+      "flights": 10537,
+      "delay_rate": 0.15754009680174622
+    },
+    {
+      "AIRLINE": "Envoy Air",
+      "flights": 39028,
+      "delay_rate": 0.16590652864610023
+    },
+    {
+      "AIRLINE": "PSA Airlines Inc.",
+      "flights": 34381,
+      "delay_rate": 0.16811611064250603
+    },
+    {
+      "AIRLINE": "Alaska Airlines Inc.",
+      "flights": 32809,
+      "delay_rate": 0.17385473498125514
+    },
+    {
+      "AIRLINE": "Mesa Airlines Inc.",
+      "flights": 20857,
+      "delay_rate": 0.1739463968931294
+    },
+    {
+      "AIRLINE": "Southwest Airlines Co.",
+      "flights": 185174,
+      "delay_rate": 0.18552820590363658
+    },
+    {
+      "AIRLINE": "United Air Lines Inc.",
+      "flights": 82777,
+      "delay_rate": 0.18646483926694613
+    },
+    {
+      "AIRLINE": "American Airlines Inc.",
+      "flights": 123589,
+      "delay_rate": 0.19399784770489284
+    },
+    {
+      "AIRLINE": "ExpressJet Airlines LLC d/b/a aha!",
+      "flights": 6044,
+      "delay_rate": 0.2058239576439444
+    },
+    {
+      "AIRLINE": "Spirit Air Lines",
+      "flights": 31124,
+      "delay_rate": 0.21539647860172215
+    },
+    {
+      "AIRLINE": "Allegiant Air",
+      "flights": 16687,
+      "delay_rate": 0.2519925690657398
+    },
+    {
+      "AIRLINE": "Frontier Airlines Inc.",
+      "flights": 21001,
+      "delay_rate": 0.26141612304175993
+    },
+    {
+      "AIRLINE": "JetBlue Airways",
+      "flights": 36737,
+      "delay_rate": 0.26240574897242563
+    }
+  ],
+  "by_dep_hour": [
+    {
+      "DEP_HOUR": 0,
+      "flights": 1879,
+      "delay_rate": 0.18254390633315593
+    },
+    {
+      "DEP_HOUR": 1,
+      "flights": 656,
+      "delay_rate": 0.1798780487804878
+    },
+    {
+      "DEP_HOUR": 2,
+      "flights": 242,
+      "delay_rate": 0.2396694214876033
+    },
+    {
+      "DEP_HOUR": 3,
+      "flights": 156,
+      "delay_rate": 0.2692307692307692
+    },
+    {
+      "DEP_HOUR": 4,
+      "flights": 111,
+      "delay_rate": 0.23423423423423423
+    },
+    {
+      "DEP_HOUR": 5,
+      "flights": 20755,
+      "delay_rate": 0.08397976391231028
+    },
+    {
+      "DEP_HOUR": 6,
+      "flights": 68443,
+      "delay_rate": 0.08931519658694095
+    },
+    {
+      "DEP_HOUR": 7,
+      "flights": 66077,
+      "delay_rate": 0.10713258773854745
+    },
+    {
+      "DEP_HOUR": 8,
+      "flights": 66936,
+      "delay_rate": 0.12119039082108282
+    },
+    {
+      "DEP_HOUR": 9,
+      "flights": 57795,
+      "delay_rate": 0.13260662687083657
+    },
+    {
+      "DEP_HOUR": 10,
+      "flights": 61974,
+      "delay_rate": 0.144883338174073
+    },
+    {
+      "DEP_HOUR": 11,
+      "flights": 61792,
+      "delay_rate": 0.14909697048161574
+    },
+    {
+      "DEP_HOUR": 12,
+      "flights": 59804,
+      "delay_rate": 0.16462109557889104
+    },
+    {
+      "DEP_HOUR": 13,
+      "flights": 58552,
+      "delay_rate": 0.17635605957097963
+    },
+    {
+      "DEP_HOUR": 14,
+      "flights": 57919,
+      "delay_rate": 0.19585973514736096
+    },
+    {
+      "DEP_HOUR": 15,
+      "flights": 58209,
+      "delay_rate": 0.20910855709598172
+    },
+    {
+      "DEP_HOUR": 16,
+      "flights": 55965,
+      "delay_rate": 0.22274635933172518
+    },
+    {
+      "DEP_HOUR": 17,
+      "flights": 61399,
+      "delay_rate": 0.23104610824280525
+    },
+    {
+      "DEP_HOUR": 18,
+      "flights": 57949,
+      "delay_rate": 0.24276519008093322
+    },
+    {
+      "DEP_HOUR": 19,
+      "flights": 51133,
+      "delay_rate": 0.24903682553341286
+    },
+    {
+      "DEP_HOUR": 20,
+      "flights": 43745,
+      "delay_rate": 0.24695393759286777
+    },
+    {
+      "DEP_HOUR": 21,
+      "flights": 29959,
+      "delay_rate": 0.25197770286057614
+    },
+    {
+      "DEP_HOUR": 22,
+      "flights": 22707,
+      "delay_rate": 0.2358303606817281
+    },
+    {
+      "DEP_HOUR": 23,
+      "flights": 7188,
+      "delay_rate": 0.20158597662771285
+    }
+  ],
+  "by_month": [
+    {
+      "MONTH": 1,
+      "delay_rate": 0.16327352660229483
+    },
+    {
+      "MONTH": 2,
+      "delay_rate": 0.1794065363052099
+    },
+    {
+      "MONTH": 3,
+      "delay_rate": 0.1622802747579642
+    },
+    {
+      "MONTH": 4,
+      "delay_rate": 0.17209142595489754
+    },
+    {
+      "MONTH": 5,
+      "delay_rate": 0.16793819294151785
+    },
+    {
+      "MONTH": 6,
+      "delay_rate": 0.22496615855452887
+    },
+    {
+      "MONTH": 7,
+      "delay_rate": 0.21771606931439028
+    },
+    {
+      "MONTH": 8,
+      "delay_rate": 0.19352144348664133
+    },
+    {
+      "MONTH": 9,
+      "delay_rate": 0.1298554220411525
+    },
+    {
+      "MONTH": 10,
+      "delay_rate": 0.14922853715019113
+    },
+    {
+      "MONTH": 11,
+      "delay_rate": 0.13997151366049462
+    },
+    {
+      "MONTH": 12,
+      "delay_rate": 0.20168753402286335
+    }
+  ],
+  "by_day_of_week": [
+    {
+      "DAY_OF_WEEK": 1,
+      "delay_rate": 0.18640725740671127
+    },
+    {
+      "DAY_OF_WEEK": 2,
+      "delay_rate": 0.17903754583197598
+    },
+    {
+      "DAY_OF_WEEK": 3,
+      "delay_rate": 0.15489901271691714
+    },
+    {
+      "DAY_OF_WEEK": 4,
+      "delay_rate": 0.16537800373066092
+    },
+    {
+      "DAY_OF_WEEK": 5,
+      "delay_rate": 0.18647311619937265
+    },
+    {
+      "DAY_OF_WEEK": 6,
+      "delay_rate": 0.19283235239324084
+    },
+    {
+      "DAY_OF_WEEK": 7,
+      "delay_rate": 0.17014980432411625
+    }
+  ],
+  "delay_cause_share": {
+    "carrier": 0.3644278822927826,
+    "weather": 0.05922015084555175,
+    "nas": 0.19550288012235795,
+    "security": 0.0019712025149510068,
+    "late_aircraft": 0.3788778842243567
+  },
+  "top_origin_airports": [
+    {
+      "ORIGIN": "ATL",
+      "flights": 50337,
+      "delay_rate": 0.15161809404612908
+    },
+    {
+      "ORIGIN": "DFW",
+      "flights": 41849,
+      "delay_rate": 0.21006475662500895
+    },
+    {
+      "ORIGIN": "ORD",
+      "flights": 39371,
+      "delay_rate": 0.2045668131365726
+    },
+    {
+      "ORIGIN": "DEN",
+      "flights": 38736,
+      "delay_rate": 0.21847893432465923
+    },
+    {
+      "ORIGIN": "CLT",
+      "flights": 30187,
+      "delay_rate": 0.18305893265312884
+    },
+    {
+      "ORIGIN": "LAX",
+      "flights": 28079,
+      "delay_rate": 0.1594786139107518
+    },
+    {
+      "ORIGIN": "PHX",
+      "flights": 24401,
+      "delay_rate": 0.17007499692635547
+    },
+    {
+      "ORIGIN": "LAS",
+      "flights": 23932,
+      "delay_rate": 0.21448270098612737
+    },
+    {
+      "ORIGIN": "SEA",
+      "flights": 23074,
+      "delay_rate": 0.1618705035971223
+    },
+    {
+      "ORIGIN": "IAH",
+      "flights": 20655,
+      "delay_rate": 0.17976276930525298
+    },
+    {
+      "ORIGIN": "MCO",
+      "flights": 20576,
+      "delay_rate": 0.22822706065318818
+    },
+    {
+      "ORIGIN": "DTW",
+      "flights": 20469,
+      "delay_rate": 0.14881039620890127
+    },
+    {
+      "ORIGIN": "LGA",
+      "flights": 20029,
+      "delay_rate": 0.19421838334415098
+    },
+    {
+      "ORIGIN": "SFO",
+      "flights": 19522,
+      "delay_rate": 0.16494211658641533
+    },
+    {
+      "ORIGIN": "MSP",
+      "flights": 19479,
+      "delay_rate": 0.14405256943374917
+    }
+  ]
+}

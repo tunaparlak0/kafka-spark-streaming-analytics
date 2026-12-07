@@ -1,0 +1,124 @@
+{
+  "created_utc": "2026-12-04T19:59:49+00:00",
+  "label": "ARR_DELAY > 15 minutes",
+  "input_columns": [
+    "FL_DATE",
+    "AIRLINE_CODE",
+    "ORIGIN",
+    "DEST",
+    "CRS_DEP_TIME",
+    "CRS_ARR_TIME",
+    "DISTANCE",
+    "CRS_ELAPSED_TIME"
+  ],
+  "features": [
+    "AIRLINE_CODE_idx_ohe",
+    "ORIGIN_idx_ohe",
+    "DEST_idx_ohe",
+    "MONTH_imp_ohe",
+    "DAY_OF_WEEK_imp_ohe",
+    "DEP_HOUR_imp_ohe",
+    "ARR_HOUR_imp_ohe",
+    "DISTANCE_imp",
+    "CRS_ELAPSED_TIME_imp"
+  ],
+  "split": {
+    "train (2019-2022)": 819869,
+    "  model selection: fit (2019 - Jun 2022)": 705814,
+    "  model selection: validation (Jul-Dec 2022)": 114055,
+    "test (2023, also streamed)": 151476,
+    "delayed rate in training data": 0.1685
+  },
+  "validation_jul_dec_2022": {
+    "LogisticRegression": {
+      "auc_roc": 0.6466,
+      "auc_pr": 0.3072,
+      "accuracy": 0.6219,
+      "precision": 0.2831,
+      "recall": 0.582,
+      "f1": 0.3809,
+      "confusion_matrix": {
+        "tp": 13264,
+        "fp": 33592,
+        "tn": 57672,
+        "fn": 9527
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.647,
+      "train_f1": 0.334,
+      "train_seconds": 9.8
+    },
+    "RandomForest": {
+      "auc_roc": 0.6381,
+      "auc_pr": 0.3057,
+      "accuracy": 0.6399,
+      "precision": 0.2847,
+      "recall": 0.5303,
+      "f1": 0.3705,
+      "confusion_matrix": {
+        "tp": 12087,
+        "fp": 30371,
+        "tn": 60893,
+        "fn": 10704
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.6686,
+      "train_f1": 0.3454,
+      "train_seconds": 39.4
+    },
+    "GBT": {
+      "auc_roc": 0.6421,
+      "auc_pr": 0.3042,
+      "accuracy": 0.6336,
+      "precision": 0.2861,
+      "recall": 0.5575,
+      "f1": 0.3781,
+      "confusion_matrix": {
+        "tp": 12705,
+        "fp": 31702,
+        "tn": 59562,
+        "fn": 10086
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.7052,
+      "train_f1": 0.3733,
+      "train_seconds": 76.9
+    }
+  },
+  "best_model": "LogisticRegression",
+  "test_2023": {
+    "auc_roc": 0.6459,
+    "auc_pr": 0.3367,
+    "accuracy": 0.5774,
+    "precision": 0.2964,
+    "recall": 0.6566,
+    "f1": 0.4084,
+    "confusion_matrix": {
+      "tp": 22092,
+      "fp": 52454,
+      "tn": 65377,
+      "fn": 11553
+    },
+    "rows": 151476
+  },
+  "train_2019_2022": {
+    "auc_roc": 0.6478,
+    "auc_pr": 0.2684,
+    "accuracy": 0.5957,
+    "precision": 0.2358,
+    "recall": 0.6247,
+    "f1": 0.3424,
+    "confusion_matrix": {
+      "tp": 86297,
+      "fp": 279617,
+      "tn": 402110,
+      "fn": 51845
+    },
+    "rows": 819869
+  },
+  "overfitting_gap_auc": 0.0019,
+  "test_baseline_always_on_time_accuracy": 0.7779,
+  "refit_seconds": 4.9,
+  "feature_importances": null,
+  "model_path": "/models/flight_delay_model"
+}

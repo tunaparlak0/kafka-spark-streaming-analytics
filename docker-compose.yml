@@ -64,6 +64,7 @@ services:
     build: ./spark
     image: flight-delay-spark:latest
     container_name: spark
+    user: "${UID:-1000}:${GID:-1000}"   # write mounted files as the host user
     depends_on:
       kafka:
         condition: service_healthy
@@ -81,6 +82,7 @@ services:
       - ./spark/jobs:/app/jobs
       - ./data:/data
       - ./models:/models
+      - ./docs:/docs
     # Idle for now; jobs are started with `docker compose exec spark spark-submit ...`
     command: ["sleep", "infinity"]
 

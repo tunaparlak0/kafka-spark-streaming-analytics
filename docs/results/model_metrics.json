@@ -1,0 +1,168 @@
+{
+  "created_utc": "2026-12-04T21:17:15+00:00",
+  "version": "v2: with historical delay-rate features (out-of-fold target encoding)",
+  "label": "ARR_DELAY > 15 minutes",
+  "input_columns": [
+    "FL_DATE",
+    "AIRLINE_CODE",
+    "ORIGIN",
+    "DEST",
+    "CRS_DEP_TIME",
+    "CRS_ARR_TIME",
+    "DISTANCE",
+    "CRS_ELAPSED_TIME"
+  ],
+  "features": [
+    "AIRLINE_CODE_idx",
+    "MONTH_imp",
+    "DAY_OF_WEEK_imp",
+    "DEP_HOUR_imp",
+    "ARR_HOUR_imp",
+    "DISTANCE_imp",
+    "CRS_ELAPSED_TIME_imp",
+    "ORIGIN_rate",
+    "DEST_rate",
+    "ROUTE_rate",
+    "AIRLINE_ORIGIN_rate",
+    "ORIGIN_HOUR_rate"
+  ],
+  "target_encoding": {
+    "groups": [
+      "ORIGIN",
+      "DEST",
+      "ROUTE",
+      "AIRLINE_ORIGIN",
+      "ORIGIN_HOUR"
+    ],
+    "folds": 5,
+    "smoothing": 50.0,
+    "fit_on": "training rows only"
+  },
+  "split": {
+    "train (2019-2022)": 819869,
+    "  model selection: fit (2019 - Jun 2022)": 705814,
+    "  model selection: validation (Jul-Dec 2022)": 114055,
+    "test (2023, also streamed)": 151476,
+    "delayed rate in training data": 0.1685
+  },
+  "validation_jul_dec_2022": {
+    "LogisticRegression": {
+      "auc_roc": 0.6511,
+      "auc_pr": 0.3133,
+      "accuracy": 0.6274,
+      "precision": 0.2851,
+      "recall": 0.5733,
+      "f1": 0.3808,
+      "confusion_matrix": {
+        "tp": 13065,
+        "fp": 32767,
+        "tn": 58497,
+        "fn": 9726
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.6565,
+      "train_f1": 0.3407,
+      "train_seconds": 160.8
+    },
+    "RandomForest": {
+      "auc_roc": 0.6516,
+      "auc_pr": 0.3165,
+      "accuracy": 0.6534,
+      "precision": 0.2964,
+      "recall": 0.5348,
+      "f1": 0.3814,
+      "confusion_matrix": {
+        "tp": 12189,
+        "fp": 28930,
+        "tn": 62334,
+        "fn": 10602
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.6913,
+      "train_f1": 0.3661,
+      "train_seconds": 394.9
+    },
+    "GBT": {
+      "auc_roc": 0.6502,
+      "auc_pr": 0.3149,
+      "accuracy": 0.6399,
+      "precision": 0.2904,
+      "recall": 0.5555,
+      "f1": 0.3814,
+      "confusion_matrix": {
+        "tp": 12660,
+        "fp": 30938,
+        "tn": 60326,
+        "fn": 10131
+      },
+      "rows": 114055,
+      "train_auc_roc": 0.686,
+      "train_f1": 0.3617,
+      "train_seconds": 561.6
+    }
+  },
+  "best_model": "RandomForest",
+  "test_2023": {
+    "auc_roc": 0.6571,
+    "auc_pr": 0.3511,
+    "accuracy": 0.6219,
+    "precision": 0.3147,
+    "recall": 0.5965,
+    "f1": 0.412,
+    "confusion_matrix": {
+      "tp": 20069,
+      "fp": 43699,
+      "tn": 74132,
+      "fn": 13576
+    },
+    "rows": 151476
+  },
+  "train_2019_2022_out_of_fold": {
+    "auc_roc": 0.687,
+    "auc_pr": 0.3089,
+    "accuracy": 0.6506,
+    "precision": 0.2665,
+    "recall": 0.6126,
+    "f1": 0.3714,
+    "confusion_matrix": {
+      "tp": 84623,
+      "fp": 232951,
+      "tn": 448776,
+      "fn": 53519
+    },
+    "rows": 819869
+  },
+  "overfitting_gap_auc": 0.0299,
+  "test_baseline_always_on_time_accuracy": 0.7779,
+  "v1_test_2023": {
+    "auc_roc": 0.6459,
+    "auc_pr": 0.3367,
+    "accuracy": 0.5774,
+    "precision": 0.2964,
+    "recall": 0.6566,
+    "f1": 0.4084,
+    "confusion_matrix": {
+      "tp": 22092,
+      "fp": 52454,
+      "tn": 65377,
+      "fn": 11553
+    },
+    "rows": 151476
+  },
+  "refit_seconds": 511.0,
+  "feature_importances": {
+    "ORIGIN_HOUR_rate": 0.1898,
+    "DEP_HOUR": 0.1508,
+    "AIRLINE_ORIGIN_rate": 0.1393,
+    "ARR_HOUR": 0.1005,
+    "MONTH": 0.0855,
+    "ROUTE_rate": 0.0699,
+    "DEST_rate": 0.0635,
+    "AIRLINE_CODE": 0.0593,
+    "ORIGIN_rate": 0.043,
+    "CRS_ELAPSED_TIME": 0.0389,
+    "DISTANCE": 0.0353,
+    "DAY_OF_WEEK": 0.0242
+  },
+  "model_path": "/models/flight_delay_model"
+}
