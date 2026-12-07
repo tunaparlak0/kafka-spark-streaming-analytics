@@ -1,0 +1,17 @@
+# PostgreSQL with the predictions written by spark/jobs/stream_predict.py
+apiVersion: 1
+datasources:
+  - name: PostgreSQL
+    uid: flights-pg
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: spark
+    isDefault: true
+    editable: false
+    jsonData:
+      database: analytics
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    secureJsonData:
+      password: spark

@@ -1,0 +1,9 @@
+# Load every dashboard JSON in /etc/grafana/dashboards (grafana/dashboards in the repo)
+apiVersion: 1
+providers:
+  - name: flight-delay
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

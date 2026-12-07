@@ -1,5 +1,22 @@
 name: flight-delay-streaming
 
+# Shared settings of the two Spark containers (same image, mounts and connections)
+x-spark-common: &spark-common
+  build: ./spark
+  image: flight-delay-spark:latest
+  user: "${UID:-1000}:${GID:-1000}"   # write mounted files as the host user
+  environment:
+    KAFKA_BOOTSTRAP: kafka:9092
+    KAFKA_TOPIC: flights
+    PG_URL: jdbc:postgresql://postgres:5432/analytics
+    PG_USER: spark
+    PG_PASSWORD: spark
+  volumes:
+    - ./spark/jobs:/app/jobs
+    - ./data:/data
+    - ./models:/models
+    - ./docs:/docs
+
 services:
   kafka:
     image: apache/kafka:4.1.0
@@ -20,6 +37,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"      # topics are created by kafka-init only
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -40,6 +58,9 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
         --create --if-not-exists --topic flights
         --partitions 3 --replication-factor 1
+        && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+        --create --if-not-exists --topic smoke-test
+        --partitions 1 --replication-factor 1
         && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic flights
     restart: "no"
 
@@ -60,32 +81,87 @@ services:
       timeout: 5s
       retries: 10
 
-  spark:
-    build: ./spark
-    image: flight-delay-spark:latest
-    container_name: spark
-    user: "${UID:-1000}:${GID:-1000}"   # write mounted files as the host user
+  # Replays the 2023 flights from the CSV into the "flights" topic
+  producer:
+    build: ./producer
+    image: flight-delay-producer:latest
+    container_name: producer
     depends_on:
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: flights
+      DATA_FILE: /data/processed/flights_1m.csv
+      START_DATE: "2023-01-01"
+      RATE: "20"          # messages per second
+      MAX_ROWS: "0"       # 0 = send all flights from START_DATE on
+    volumes:
+      - ./data:/data:ro
+    restart: "no"
+
+  # Spark Structured Streaming: Kafka -> MLlib model -> PostgreSQL
+  streaming:
+    <<: *spark-common
+    container_name: spark-streaming
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     ports:
-      - "4040:4040"   # Spark UI
+      - "4040:4040"   # Spark UI of the streaming job (Structured Streaming tab)
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
       KAFKA_TOPIC: flights
       PG_URL: jdbc:postgresql://postgres:5432/analytics
       PG_USER: spark
       PG_PASSWORD: spark
-    volumes:
-      - ./spark/jobs:/app/jobs
-      - ./data:/data
-      - ./models:/models
-      - ./docs:/docs
-    # Idle for now; jobs are started with `docker compose exec spark spark-submit ...`
+      MODEL_DIR: /models/flight_delay_model
+      CHECKPOINT_DIR: /data/output/checkpoints/predictions
+      TRIGGER_INTERVAL: "10 seconds"   # one micro-batch takes ~5 s (mostly shipping the 100-tree model)
+      MAX_OFFSETS_PER_TRIGGER: "2000"
+    command: ["/opt/spark/bin/spark-submit", "--driver-memory", "2g", "/app/jobs/stream_predict.py"]
+    restart: on-failure:3
+
+  # Workbench for batch jobs (EDA, training, checks):
+  #   docker compose exec spark /opt/spark/bin/spark-submit /app/jobs/<job>.py
+  spark:
+    <<: *spark-common
+    container_name: spark
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4041:4040"   # Spark UI of batch jobs
     command: ["sleep", "infinity"]
+
+  # Live dashboard: http://localhost:3000
+  grafana:
+    image: grafana/grafana-oss:12.4.3
+    container_name: grafana
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"          # view the dashboard without logging in
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/flight_delay.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
 
 volumes:
   kafka-data:
   postgres-data:
+  grafana-data:

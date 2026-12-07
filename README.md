@@ -15,17 +15,22 @@ US DOT Bureau of Transportation Statistics. A 1,000,000-row random sample
 ## Architecture
 
 ```
-flights_1m.csv -> producer -> Kafka (topic "flights", 3 partitions)
-               -> Spark Structured Streaming + MLlib model
-               -> PostgreSQL -> live dashboard
+flights_1m.csv -> producer -> Kafka topic "flights" (3 partitions, key = origin airport)
+               -> Spark Structured Streaming (micro-batch every 10 s)
+                  parse JSON -> saved MLlib PipelineModel -> foreachBatch
+               -> PostgreSQL (predictions, batch_metrics)
+               -> Grafana dashboard (refresh every 5 s)
 ```
 
-| Service    | Image                      | Port | Role                                 |
-|------------|----------------------------|------|--------------------------------------|
-| kafka      | apache/kafka:4.1.0 (KRaft) | 9094 | Message broker, no ZooKeeper         |
-| kafka-init | apache/kafka:4.1.0         | –    | Creates the `flights` topic, exits   |
-| postgres   | postgres:16                | 5432 | Stores predictions                   |
-| spark      | apache/spark:4.0.1-python3 | 4040 | Streaming + MLlib; Spark UI on 4040  |
+| Service         | Image                      | Port | Role                                                  |
+|-----------------|----------------------------|------|-------------------------------------------------------|
+| kafka           | apache/kafka:4.1.0 (KRaft) | 9094 | Message broker, no ZooKeeper                          |
+| kafka-init      | apache/kafka:4.1.0         | –    | Creates the `flights` and `smoke-test` topics, exits  |
+| postgres        | postgres:16                | 5432 | Stores predictions and micro-batch timings            |
+| producer        | python:3.12-slim + confluent-kafka | – | Replays the 2023 flights into Kafka (20 msg/s) |
+| spark-streaming | apache/spark:4.0.1-python3 | 4040 | Streaming job + MLlib model; Spark UI on 4040         |
+| spark           | apache/spark:4.0.1-python3 | 4041 | Workbench for batch jobs (EDA, training, checks)      |
+| grafana         | grafana/grafana-oss:12.4.3 | 3000 | Live dashboard, provisioned from `grafana/`           |
 
 ## Setup
 
@@ -36,10 +41,10 @@ flights_1m.csv -> producer -> Kafka (topic "flights", 3 partitions)
    python3 scripts/make_sample.py
    ```
 
-3. Start the services (Docker Desktop must be running):
+3. Start the infrastructure (Docker Desktop must be running):
 
    ```bash
-   docker compose up -d --build
+   docker compose up -d --build kafka postgres spark
    ```
 
 4. Check the connections:
@@ -49,15 +54,77 @@ flights_1m.csv -> producer -> Kafka (topic "flights", 3 partitions)
    ```
 
 5. Explore the data and train the model (figures go to `docs/figures/`,
-   metrics to `docs/results/`, the model to `models/flight_delay_model/`):
+   metrics to `docs/results/`, the model to `models/flight_delay_model/`).
+   Skip this if `models/flight_delay_model/` already exists:
 
    ```bash
    docker compose exec spark /opt/spark/bin/spark-submit --driver-memory 6g /app/jobs/eda.py
    docker compose exec spark /opt/spark/bin/spark-submit --master "local[8]" --driver-memory 10g /app/jobs/train_model.py
    ```
 
-Stop everything with `docker compose down` (add `-v` to also delete Kafka and
-PostgreSQL data).
+## Running the live system
+
+```bash
+docker compose up -d --build
+```
+
+This starts everything: the producer begins replaying the 2023 flights, the
+streaming job predicts them and the dashboard shows the results.
+
+- Dashboard: <http://localhost:3000> (opens without login; `admin`/`admin` to edit)
+- Spark UI of the streaming job: <http://localhost:4040> → *Structured Streaming* tab
+  (input rate, processing time per micro-batch)
+- Console output with predictions per micro-batch: `docker compose logs -f streaming`
+- Producer progress: `docker compose logs -f producer`
+
+The producer settings are in `docker-compose.yml`: `RATE` (messages per
+second, default 20, so all 154,507 flights of 2023 take about 2 hours),
+`START_DATE` (default `2023-01-01`) and `MAX_ROWS`.
+
+Each message also carries the actual outcome of the flight (`ARR_DELAY`,
+`CANCELLED`, `DIVERTED`). The model never uses these columns: they are stored
+next to the prediction so the dashboard can compare the predictions with what
+really happened.
+
+**Start a replay from scratch** (empties the topic, the predictions and the
+streaming checkpoint):
+
+```bash
+docker compose down -v
+rm -rf data/output/checkpoints
+docker compose up -d --build
+```
+
+Stop everything with `docker compose down` (add `-v` to also delete the Kafka,
+PostgreSQL and Grafana data).
+
+## Streaming job
+
+`spark/jobs/stream_predict.py` reads the topic with `readStream`, parses the
+JSON into typed columns and, for every micro-batch (`foreachBatch`):
+
+1. applies the saved `PipelineModel` (the same pre-processing as in training),
+2. appends the predictions to the `predictions` table and one row with the
+   batch size and processing time to `batch_metrics`.
+
+- **Exactly-once output:** progress is checkpointed in `data/output/checkpoints/`.
+  After a crash Spark replays the unfinished micro-batch with the same batch id,
+  and the job deletes that batch's rows before writing it again, so no flight is
+  stored twice.
+- **Trigger interval 10 s:** one micro-batch takes about 4–5 s, almost all of it
+  spent shipping the 100-tree Random Forest (~25 MB) to the tasks, so the time
+  hardly depends on the batch size. The job therefore collects each batch's
+  predictions once instead of running several Spark jobs over the model.
+- The end-to-end latency (producer → prediction) is about 5 s.
+
+## Live dashboard
+
+`grafana/provisioning/` adds the PostgreSQL data source and
+`grafana/dashboards/flight_delay.json` the dashboard, so it appears without any
+manual setup. Panels: flights processed and per minute, predicted vs. actual
+delay rate, cancellations, latency, live precision/recall/F1/accuracy, origin
+airports with the highest predicted risk, micro-batch processing time and the
+latest high-risk flights.
 
 ## Machine learning
 
@@ -94,8 +161,11 @@ Train vs. test AUC of the v2 model: 0.687 vs. 0.657. Full results are in
 ```
 data/raw/            original dataset (not committed)
 data/processed/      1M-row sample (not committed)
+data/output/         streaming checkpoints (not committed)
 scripts/             data preparation
-spark/               Spark image, config and jobs
+producer/            Kafka producer (replays the CSV) and its Dockerfile
+spark/               Spark image, config and jobs (batch + streaming)
+grafana/             dashboard and data source provisioning
 models/              trained MLlib pipeline (not committed)
 docs/figures/        EDA figures
 docs/results/        EDA statistics and model metrics (JSON)
