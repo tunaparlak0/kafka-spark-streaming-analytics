@@ -869,7 +869,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT processed_at AS \"predicted at\", fl_date AS \"flight date\", airline AS \"airline\", airline_code || ' ' || fl_number AS \"flight\", origin_city || ' (' || origin || ')' AS \"from\", dest_city || ' (' || dest || ')' AS \"to\", lpad(crs_dep_time::text, 4, '0') AS \"sched. departure\", p_delay AS \"delay probability\", CASE WHEN cancelled = 1 THEN 'cancelled' WHEN diverted = 1 THEN 'diverted' ELSE arr_delay::int || ' min' END AS \"actual arrival delay\" FROM predictions WHERE p_delay >= 0.6 ORDER BY id DESC LIMIT 15"
+          "rawSql": "SELECT processed_at AS \"predicted at\", to_char(fl_date, 'YYYY-MM-DD') AS \"flight date\", airline AS \"airline\", airline_code || ' ' || fl_number AS \"flight\", origin_city || ' (' || origin || ')' AS \"from\", dest_city || ' (' || dest || ')' AS \"to\", to_char(make_time(crs_dep_time / 100 % 24, crs_dep_time % 100, 0), 'HH24:MI') AS \"sched. departure\", p_delay AS \"delay probability\", CASE WHEN cancelled = 1 THEN 'cancelled' WHEN diverted = 1 THEN 'diverted' ELSE arr_delay::int || ' min' END AS \"actual arrival delay\" FROM predictions WHERE p_delay >= 0.6 ORDER BY id DESC LIMIT 15"
         }
       ],
       "fieldConfig": {
@@ -882,6 +882,18 @@
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "predicted at"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -939,7 +951,8 @@
         "y": 20,
         "w": 24,
         "h": 9
-      }
+      },
+      "description": "sched. departure: planned departure time, local time at the origin airport. delay probability: the model's predicted probability that the flight arrives more than 15 minutes late. actual arrival delay: what really happened (from the dataset; not predicted, shown for comparison)."
     }
   ]
 }
