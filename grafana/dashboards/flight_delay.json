@@ -156,7 +156,7 @@
     {
       "type": "stat",
       "title": "Predicted delayed",
-      "description": "Share of flights the model predicts to arrive more than 15 minutes late.",
+      "description": "Share of flights the model predicts to arrive more than 15 minutes late. Computed over the same flights as 'Actually delayed' (cancelled and diverted flights excluded), so the two rates are comparable.",
       "targets": [
         {
           "refId": "A",
@@ -167,7 +167,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT avg(prediction) AS rate FROM predictions WHERE $__timeFilter(processed_at)"
+          "rawSql": "SELECT avg(prediction) AS rate FROM predictions WHERE $__timeFilter(processed_at) AND actual_delayed IS NOT NULL"
         }
       ],
       "fieldConfig": {
@@ -231,7 +231,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT avg(actual_delayed) AS rate FROM predictions WHERE $__timeFilter(processed_at)"
+          "rawSql": "SELECT avg(actual_delayed) AS rate FROM predictions WHERE $__timeFilter(processed_at) AND actual_delayed IS NOT NULL"
         }
       ],
       "fieldConfig": {
@@ -523,7 +523,7 @@
     {
       "type": "timeseries",
       "title": "Predicted vs actual delay rate (per minute)",
-      "description": "",
+      "description": "Per minute: share of flights predicted delayed, share that really arrived more than 15 minutes late, and the mean predicted probability. Cancelled and diverted flights are excluded from all three, so the lines are comparable.",
       "targets": [
         {
           "refId": "A",
@@ -534,7 +534,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT $__timeGroupAlias(processed_at, '1m'), avg(prediction) AS \"predicted delayed\", avg(actual_delayed) AS \"actually delayed\", avg(p_delay) AS \"mean probability\" FROM predictions WHERE $__timeFilter(processed_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(processed_at, '1m'), avg(prediction) AS \"predicted delayed\", avg(actual_delayed) AS \"actually delayed\", avg(p_delay) AS \"mean probability\" FROM predictions WHERE $__timeFilter(processed_at) AND actual_delayed IS NOT NULL GROUP BY 1 ORDER BY 1"
         }
       ],
       "fieldConfig": {

@@ -171,6 +171,9 @@ def head_stages(one_hot: bool):
 
 def make_classifier(name: str):
     if name == "LogisticRegression":
+        # No StandardScaler stage: Spark's LogisticRegression standardizes the features
+        # internally (standardization=True by default) and reports coefficients on the
+        # original scale. The tree models do not need scaled features at all.
         return LogisticRegression(weightCol="weight", maxIter=100, regParam=0.001, elasticNetParam=0.0), True
     if name == "RandomForest":
         return RandomForestClassifier(weightCol="weight", numTrees=100, maxDepth=12, maxBins=64,

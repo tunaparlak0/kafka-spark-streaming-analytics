@@ -105,6 +105,11 @@ docker compose up -d --build
 Stop everything with `docker compose down` (add `-v` to also delete the Kafka,
 PostgreSQL and Grafana data).
 
+**Before a live demo:** the dashboard shows the last 15 minutes. Once the
+producer has sent all of 2023 and stopped, the panels become empty after 15
+minutes; either start a replay from scratch (above) shortly before the demo or
+choose a longer time range in Grafana.
+
 ## Checking the system
 
 Messages in Kafka (sum of the three partitions) and flights stored by Spark;
@@ -114,6 +119,13 @@ must be 0:
 ```bash
 docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic flights
 docker compose exec postgres psql -U spark -d analytics -c "SELECT count(*) AS stored, count(*) - count(DISTINCT seq) AS duplicates FROM predictions;"
+```
+
+Compare every stored live prediction with a batch run of the same model (it
+must report 0 differing predictions; works while the stream is running):
+
+```bash
+docker compose exec spark /opt/spark/bin/spark-submit /app/jobs/verify_stream.py
 ```
 
 When the whole of 2023 has been replayed, the streamed flights are exactly the
@@ -145,8 +157,9 @@ JSON into typed columns and, for every micro-batch (`foreachBatch`):
   After a crash Spark replays the unfinished micro-batch with the same batch id,
   and the job deletes that batch's rows before writing it again, so no flight is
   stored twice.
-- **Trigger interval 10 s:** one micro-batch takes about 4–5 s, almost all of it
-  spent shipping the 100-tree Random Forest (~25 MB) to the tasks, so the time
+- **Trigger interval 10 s:** one micro-batch takes about 3–5 s, most of it
+  spent shipping the 100-tree Random Forest to the tasks (25.3 MiB of serialized
+  trees; the saved model is 7.9 MB of compressed Parquet on disk), so the time
   hardly depends on the batch size. The job therefore collects each batch's
   predictions once instead of running several Spark jobs over the model.
 - The end-to-end latency (producer → prediction) is about 5 s.

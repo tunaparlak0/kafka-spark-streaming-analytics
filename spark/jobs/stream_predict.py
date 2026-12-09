@@ -3,7 +3,7 @@
 Run (started automatically by docker compose as the `streaming` service):
     /opt/spark/bin/spark-submit /app/jobs/stream_predict.py
 
-Every micro-batch (default: every 5 seconds):
+Every micro-batch (default: every 10 seconds):
   1. reads the new flight messages (JSON) from the Kafka topic,
   2. parses them into typed columns,
   3. applies the saved PipelineModel, which runs the same pre-processing as in
@@ -37,7 +37,7 @@ PG_USER, PG_PASSWORD = os.environ["PG_USER"], os.environ["PG_PASSWORD"]
 PG_PROPS = {"user": PG_USER, "password": PG_PASSWORD, "driver": "org.postgresql.Driver"}
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models/flight_delay_model")
 CHECKPOINT = os.environ.get("CHECKPOINT_DIR", "/data/output/checkpoints/predictions")
-TRIGGER = os.environ.get("TRIGGER_INTERVAL", "5 seconds")
+TRIGGER = os.environ.get("TRIGGER_INTERVAL", "10 seconds")
 MAX_OFFSETS = int(os.environ.get("MAX_OFFSETS_PER_TRIGGER", "2000"))
 SHOW_ROWS = int(os.environ.get("SHOW_ROWS", "5"))
 DELAY_THRESHOLD_MIN = 15  # same label definition as in train_model.py
@@ -175,8 +175,9 @@ def process_batch(batch: DataFrame, batch_id: int) -> None:
     t0 = time.time()
     preds = predict(batch, batch_id, started)
     # A micro-batch holds at most MAX_OFFSETS_PER_TRIGGER flights, so the predictions are
-    # collected once. Every Spark job that touches the model ships it (~25 MB of trees) to
-    # the tasks again; collecting keeps it to one such job per batch.
+    # collected once. Every Spark job that touches the model ships it to the tasks again
+    # (25.3 MiB of serialized trees; the saved model is 7.9 MB of compressed Parquet on disk);
+    # collecting keeps it to one such job per batch.
     rows = preds.collect()
     if not rows:
         return
