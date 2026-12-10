@@ -1,0 +1,221 @@
+{
+  "model": "RandomForest (same settings as train_model.py)",
+  "fit": "2019 - Jun 2022",
+  "validation": "Jul - Dec 2022",
+  "variants": {
+    "A: v2 features": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR"
+        ],
+        "calendar": false,
+        "skip_years": []
+      },
+      "n_features": 12,
+      "fit_rows": 705814,
+      "auc_roc": 0.6516,
+      "auc_pr": 0.3165,
+      "f1_at_0.5": 0.3814,
+      "accuracy_at_0.5": 0.6534,
+      "best_threshold": 0.46,
+      "f1_at_best": 0.3847,
+      "precision_at_best": 0.2742,
+      "recall_at_best": 0.6445,
+      "accuracy_at_best": 0.588,
+      "train_auc_roc": 0.6913,
+      "gap_auc": 0.0397,
+      "seconds": 1602
+    },
+    "B: + hour groups (dest x hour, airline x hour)": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR"
+        ],
+        "calendar": false,
+        "skip_years": []
+      },
+      "n_features": 14,
+      "fit_rows": 705814,
+      "auc_roc": 0.6542,
+      "auc_pr": 0.3209,
+      "f1_at_0.5": 0.3851,
+      "accuracy_at_0.5": 0.6516,
+      "best_threshold": 0.47,
+      "f1_at_best": 0.3868,
+      "precision_at_best": 0.2795,
+      "recall_at_best": 0.6281,
+      "accuracy_at_best": 0.6021,
+      "train_auc_roc": 0.6902,
+      "gap_auc": 0.036,
+      "seconds": 901
+    },
+    "C: + season groups (origin/dest/airline x month)": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR",
+          "ORIGIN_MONTH",
+          "DEST_MONTH",
+          "AIRLINE_MONTH"
+        ],
+        "calendar": false,
+        "skip_years": []
+      },
+      "n_features": 17,
+      "fit_rows": 705814,
+      "auc_roc": 0.6542,
+      "auc_pr": 0.3185,
+      "f1_at_0.5": 0.382,
+      "accuracy_at_0.5": 0.6654,
+      "best_threshold": 0.47,
+      "f1_at_best": 0.3878,
+      "precision_at_best": 0.2862,
+      "recall_at_best": 0.6015,
+      "accuracy_at_best": 0.6206,
+      "train_auc_roc": 0.6996,
+      "gap_auc": 0.0454,
+      "seconds": 1092
+    },
+    "D: + calendar (day of month, distance to holiday)": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR",
+          "ORIGIN_MONTH",
+          "DEST_MONTH",
+          "AIRLINE_MONTH"
+        ],
+        "calendar": true,
+        "skip_years": []
+      },
+      "n_features": 19,
+      "fit_rows": 705814,
+      "auc_roc": 0.6554,
+      "auc_pr": 0.3195,
+      "f1_at_0.5": 0.3822,
+      "accuracy_at_0.5": 0.6671,
+      "best_threshold": 0.47,
+      "f1_at_best": 0.3894,
+      "precision_at_best": 0.2876,
+      "recall_at_best": 0.6026,
+      "accuracy_at_best": 0.6223,
+      "train_auc_roc": 0.7023,
+      "gap_auc": 0.0469,
+      "seconds": 395
+    },
+    "E: D without the 2020 (COVID) training rows": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR",
+          "ORIGIN_MONTH",
+          "DEST_MONTH",
+          "AIRLINE_MONTH"
+        ],
+        "calendar": true,
+        "skip_years": [
+          2020
+        ]
+      },
+      "n_features": 19,
+      "fit_rows": 555804,
+      "auc_roc": 0.6556,
+      "auc_pr": 0.3203,
+      "f1_at_0.5": 0.3856,
+      "accuracy_at_0.5": 0.6595,
+      "best_threshold": 0.47,
+      "f1_at_best": 0.3887,
+      "precision_at_best": 0.285,
+      "recall_at_best": 0.6106,
+      "accuracy_at_best": 0.6161,
+      "train_auc_roc": 0.712,
+      "gap_auc": 0.0564,
+      "seconds": 354
+    },
+    "B2: B again (second run, shows the run-to-run noise)": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR"
+        ],
+        "calendar": false,
+        "skip_years": [],
+        "live": false
+      },
+      "n_features": 14,
+      "fit_rows": 705814,
+      "auc_roc": 0.6544,
+      "auc_pr": 0.3207,
+      "f1_at_0.5": 0.3852,
+      "accuracy_at_0.5": 0.651,
+      "best_threshold": 0.48,
+      "f1_at_best": 0.3872,
+      "precision_at_best": 0.2851,
+      "recall_at_best": 0.6031,
+      "accuracy_at_best": 0.6184,
+      "train_auc_roc": 0.6906,
+      "gap_auc": 0.0362,
+      "seconds": 868
+    },
+    "F: B + live airport features (departures in the last 3 h / 24 h)": {
+      "feature_set": {
+        "te_keys": [
+          "ORIGIN",
+          "DEST",
+          "ROUTE",
+          "AIRLINE_ORIGIN",
+          "ORIGIN_HOUR",
+          "DEST_HOUR",
+          "AIRLINE_HOUR"
+        ],
+        "calendar": false,
+        "skip_years": [],
+        "live": true
+      },
+      "n_features": 20,
+      "fit_rows": 705814,
+      "auc_roc": 0.6647,
+      "auc_pr": 0.3427,
+      "f1_at_0.5": 0.3939,
+      "accuracy_at_0.5": 0.6338,
+      "best_threshold": 0.51,
+      "f1_at_best": 0.3941,
+      "precision_at_best": 0.3009,
+      "recall_at_best": 0.5711,
+      "accuracy_at_best": 0.6491,
+      "train_auc_roc": 0.7157,
+      "gap_auc": 0.051,
+      "seconds": 793
+    }
+  }
+}

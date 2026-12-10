@@ -16,8 +16,8 @@ US DOT Bureau of Transportation Statistics. A 1,000,000-row random sample
 
 ```
 flights_1m.csv -> producer -> Kafka topic "flights" (3 partitions, key = origin airport)
-               -> Spark Structured Streaming (micro-batch every 10 s)
-                  parse JSON -> saved MLlib PipelineModel -> foreachBatch
+               -> Spark Structured Streaming (micro-batch every 10 s, foreachBatch)
+                  parse JSON -> live airport features -> saved MLlib PipelineModel
                -> PostgreSQL (predictions, batch_metrics)
                -> Grafana dashboard (refresh every 5 s)
 ```
@@ -71,20 +71,24 @@ docker compose up -d --build
 This starts everything: the producer begins replaying the 2023 flights, the
 streaming job predicts them and the dashboard shows the results.
 
-- Dashboard: <http://localhost:3000> (opens without login; `admin`/`admin` to edit)
+- Dashboard: <http://localhost:3000> (opens without login; `admin`/`admin` to edit).
+  If port 3000 is taken, start with e.g. `GRAFANA_PORT=3001 docker compose up -d`.
 - Spark UI of the streaming job: <http://localhost:4040> → *Structured Streaming* tab
   (input rate, processing time per micro-batch)
 - Console output with predictions per micro-batch: `docker compose logs -f streaming`
 - Producer progress: `docker compose logs -f producer`
 
 The producer settings are in `docker-compose.yml`: `RATE` (messages per
-second, default 20, so all 154,507 flights of 2023 take about 2 hours),
+second, default 20, so all 154,507 flights of 2023 take about 2 hours; for a
+fast replay start with e.g. `PRODUCER_RATE=250 docker compose up -d`),
 `START_DATE` (default `2023-01-01`) and `MAX_ROWS`.
 
-Each message also carries the actual outcome of the flight (`ARR_DELAY`,
-`CANCELLED`, `DIVERTED`). The model never uses these columns: they are stored
-next to the prediction so the dashboard can compare the predictions with what
-really happened.
+Each message also carries the actual outcome of the flight (`DEP_DELAY`,
+`ARR_DELAY`, `CANCELLED`, `DIVERTED`). A flight's own outcome is never an input
+of its own prediction: `ARR_DELAY` is stored next to the prediction so the
+dashboard can compare the predictions with what really happened, and
+`DEP_DELAY` only counts for later flights, once the departure has happened
+(live airport features, see below).
 
 **Restarts continue the replay.** Every message carries `SEQ`, the flight's
 row number in the CSV. When the producer starts it reads the last message of
@@ -122,7 +126,8 @@ docker compose exec postgres psql -U spark -d analytics -c "SELECT count(*) AS s
 ```
 
 Compare every stored live prediction with a batch run of the same model (it
-must report 0 differing predictions; works while the stream is running):
+must report 0 differing live features and predictions; works while the stream
+is running):
 
 ```bash
 docker compose exec spark /opt/spark/bin/spark-submit /app/jobs/verify_stream.py
@@ -130,8 +135,8 @@ docker compose exec spark /opt/spark/bin/spark-submit /app/jobs/verify_stream.py
 
 When the whole of 2023 has been replayed, the streamed flights are exactly the
 offline test set, so the live metrics must equal the test metrics in
-`docs/results/model_metrics.json` (151,476 flights, precision 0.315, recall
-0.597, F1 0.412, accuracy 0.622):
+`docs/results/model_metrics.json` (151,476 flights, precision 0.318, recall
+0.645, F1 0.426, accuracy 0.614); `verify_stream.py` checks this too, or by hand:
 
 ```bash
 docker compose exec postgres psql -U spark -d analytics -c "
@@ -149,20 +154,34 @@ docker compose exec postgres psql -U spark -d analytics -c "
 `spark/jobs/stream_predict.py` reads the topic with `readStream`, parses the
 JSON into typed columns and, for every micro-batch (`foreachBatch`):
 
-1. applies the saved `PipelineModel` (the same pre-processing as in training),
-2. appends the predictions to the `predictions` table and one row with the
-   batch size and processing time to `batch_metrics`.
+1. computes the live airport features with the same code as training
+   (`features.py`), from the flights of this batch and of the earlier batches,
+   which it reads back from the `predictions` table (last 3 flight days),
+2. applies the saved `PipelineModel` (the same pre-processing as in training),
+3. appends the predictions (with the live features) to the `predictions` table
+   and one row with the batch size and processing time to `batch_metrics`.
+
+- **Live features equal the training ones:** the CSV is sorted by date and
+  scheduled departure, the producer sends it in that order and Kafka partitions
+  by origin airport. A departure only counts for a flight if it happened before
+  the prediction time, so it comes from a flight scheduled earlier at the same
+  airport: earlier in the same partition, hence already read. `verify_stream.py`
+  confirms that every streamed feature value equals the batch computation.
 
 - **Exactly-once output:** progress is checkpointed in `data/output/checkpoints/`.
   After a crash Spark replays the unfinished micro-batch with the same batch id,
   and the job deletes that batch's rows before writing it again, so no flight is
   stored twice.
-- **Trigger interval 10 s:** one micro-batch takes about 3–5 s, most of it
-  spent shipping the 100-tree Random Forest to the tasks (25.3 MiB of serialized
-  trees; the saved model is 7.9 MB of compressed Parquet on disk), so the time
-  hardly depends on the batch size. The job therefore collects each batch's
-  predictions once instead of running several Spark jobs over the model.
-- The end-to-end latency (producer → prediction) is about 5 s.
+- **Trigger interval 10 s:** at 20 messages per second a micro-batch holds
+  about 200 flights and takes about 2.2 s (live features included); while
+  catching up with 2,000 flights it takes about 3.1 s (median). The time hardly
+  depends on the batch size because every Spark job ships the model to the
+  tasks, so the job collects each batch's predictions once instead of running
+  several Spark jobs over the model. The v3 model (100 trees of depth 6) is
+  1.2 MB on disk; the v2 Random Forest (100 trees of depth 12) was 7.9 MB on
+  disk and 25.3 MiB serialized, and took 3–5 s per batch.
+- The end-to-end latency (producer → prediction) is about 5 s on average and
+  at most about 10 s (one trigger interval).
 
 ## Live dashboard
 
@@ -170,38 +189,74 @@ JSON into typed columns and, for every micro-batch (`foreachBatch`):
 `grafana/dashboards/flight_delay.json` the dashboard, so it appears without any
 manual setup. Panels: flights processed and per minute, predicted vs. actual
 delay rate, cancellations, latency, live precision/recall/F1/accuracy, origin
-airports with the highest predicted risk, micro-batch processing time and the
-latest high-risk flights.
+airports with the highest predicted risk, micro-batch processing time, the live
+state of the busiest airports (share of late departures in the last 3 hours)
+and the latest high-risk flights.
 
 ## Machine learning
 
 - **Label:** arrival delay > 15 minutes (17.7% of flights).
-- **Inputs:** only information known before departure: airline, origin,
-  destination, flight date, scheduled departure/arrival time, distance and
-  scheduled duration. Columns known only after departure (`DEP_DELAY`,
-  `TAXI_OUT`, ...) are excluded to avoid data leakage.
+- **Prediction time:** one hour before the scheduled departure.
+- **Inputs:** only information known at that time: airline, origin,
+  destination, flight date, scheduled departure/arrival time, distance,
+  scheduled duration, and the departures that have already happened at the
+  origin airport (live airport features). The flight's own `DEP_DELAY`,
+  `TAXI_OUT`, ... are only known after it has left and are excluded to avoid
+  data leakage.
 - **Split by time:** 2019-2022 for training (Jul-Dec 2022 used to compare
-  models), 2023 as the held-out test set that is also streamed.
+  models and features), 2023 as the held-out test set that is also streamed.
+- **Live airport features** (`spark/jobs/features.py`, shared by training, the
+  streaming job and the checks): for the 3 hours and the 24 hours before the
+  prediction time, the number of departures from the origin airport, their mean
+  departure delay and the share that left more than 15 minutes late. Only
+  departures that had already happened count. Test flights count only 2023
+  departures, exactly like the stream, which starts empty on 2023-01-01.
+  Arrivals are left out: they come from other Kafka partitions, so the stream
+  could not guarantee to have read them in time.
 - **Historical delay rates:** delay rate of the origin, destination, route,
-  airline at origin and origin at departure hour (target encoding, smoothed).
-  To avoid leakage they are computed only from training rows, and training
-  rows get out-of-fold values (5 folds) so a flight's own label never feeds
-  its own feature. Unseen groups get the overall training delay rate.
+  airline at origin, origin at departure hour, destination at arrival hour and
+  airline at departure hour (target encoding, smoothed). To avoid leakage they
+  are computed only from training rows, and training rows get out-of-fold
+  values (5 folds) so a flight's own label never feeds its own feature. Unseen
+  groups get the overall training delay rate.
 - **Pipeline:** date/time features, median imputation, string indexing,
   delay-rate encoding, feature assembly and the classifier, saved as one Spark
   ML `PipelineModel` so streaming data gets the same pre-processing
-  (checked with `spark/jobs/check_model_stream.py`).
+  (checked with `spark/jobs/check_model_stream.py` and, end to end, with
+  `verify_stream.py`).
 - **Models compared:** Logistic Regression, Random Forest, Gradient-Boosted
-  Trees, with class weights for the imbalanced label.
+  Trees, with class weights for the imbalanced label. The best one on the
+  validation period (by AUC) is refit on 2019-2022. Its decision threshold is
+  the one with the highest F1 on the validation period (0.51) and is stored in
+  the model, so the stream uses it too.
 
-| Test set: 2023 (151,476 flights)        | AUC   | AUC-PR | Recall | Precision | F1    |
-|-----------------------------------------|-------|--------|--------|-----------|-------|
-| v1: Logistic Regression, no delay rates | 0.646 | 0.337  | 0.657  | 0.296     | 0.408 |
-| v2: Random Forest with delay rates      | 0.657 | 0.351  | 0.597  | 0.315     | 0.412 |
+**Feature selection** (`spark/jobs/feature_experiments.py`, Random Forest,
+validation period; results in `docs/results/feature_experiments.json`):
 
-Train vs. test AUC of the v2 model: 0.687 vs. 0.657. Full results are in
+| Variant                                              | Validation AUC | AUC-PR | Used |
+|------------------------------------------------------|----------------|--------|------|
+| v2 features                                          | 0.652          | 0.317  |      |
+| + destination × hour, airline × hour delay rates     | 0.654          | 0.321  | yes  |
+| + month delay rates, calendar/holiday features, without 2020 | 0.654–0.656 | 0.319–0.320 | no |
+| + live airport features                              | **0.665**      | **0.343** | yes |
+
+A repeated run of the same variant differs by 0.0002 AUC, so the month,
+calendar and 2020 variants (+0.001 at most) are noise and were not used.
+
+| Test set: 2023 (151,476 flights)        | AUC   | AUC-PR | Recall | Precision | F1    | Accuracy |
+|-----------------------------------------|-------|--------|--------|-----------|-------|----------|
+| v1: Logistic Regression, no delay rates | 0.646 | 0.337  | 0.657  | 0.296     | 0.408 | 0.577    |
+| v2: Random Forest with delay rates      | 0.657 | 0.351  | 0.597  | 0.315     | 0.412 | 0.622    |
+| **v3: GBT with live airport features**  | **0.671** | **0.378** | **0.645** | **0.318** | **0.426** | 0.614 |
+
+Always predicting "on time" reaches 0.778 accuracy, because only 22% of the
+2023 flights were late; the model trades accuracy for finding 65% of the late
+flights. Raising the threshold to 0.8 would only match the always-on-time
+accuracy on the validation period (0.80) while finding just 8% of them.
+
+Train vs. test AUC of the v3 model: 0.707 vs. 0.671. Full results are in
 [`docs/results/model_metrics.json`](docs/results/model_metrics.json)
-(v1: `model_metrics_v1_baseline.json`).
+(earlier versions: `model_metrics_v2.json`, `model_metrics_v1_baseline.json`).
 
 ## Project layout
 

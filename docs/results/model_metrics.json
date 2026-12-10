@@ -1,6 +1,6 @@
 {
-  "created_utc": "2026-12-04T21:17:15+00:00",
-  "version": "v2: with historical delay-rate features (out-of-fold target encoding)",
+  "created_utc": "2026-12-10T14:01:31+00:00",
+  "version": "v3: live airport features, more delay-rate groups, threshold chosen on validation",
   "label": "ARR_DELAY > 15 minutes",
   "input_columns": [
     "FL_DATE",
@@ -10,8 +10,28 @@
     "CRS_DEP_TIME",
     "CRS_ARR_TIME",
     "DISTANCE",
-    "CRS_ELAPSED_TIME"
+    "CRS_ELAPSED_TIME",
+    "DEP_N_3H",
+    "DEP_DELAY_MEAN_3H",
+    "DEP_LATE_RATE_3H",
+    "DEP_N_24H",
+    "DEP_DELAY_MEAN_24H",
+    "DEP_LATE_RATE_24H"
   ],
+  "feature_set": {
+    "te_keys": [
+      "ORIGIN",
+      "DEST",
+      "ROUTE",
+      "AIRLINE_ORIGIN",
+      "ORIGIN_HOUR",
+      "DEST_HOUR",
+      "AIRLINE_HOUR"
+    ],
+    "calendar": false,
+    "skip_years": [],
+    "live": true
+  },
   "features": [
     "AIRLINE_CODE_idx",
     "MONTH_imp",
@@ -20,11 +40,19 @@
     "ARR_HOUR_imp",
     "DISTANCE_imp",
     "CRS_ELAPSED_TIME_imp",
+    "DEP_N_3H_imp",
+    "DEP_DELAY_MEAN_3H_imp",
+    "DEP_LATE_RATE_3H_imp",
+    "DEP_N_24H_imp",
+    "DEP_DELAY_MEAN_24H_imp",
+    "DEP_LATE_RATE_24H_imp",
     "ORIGIN_rate",
     "DEST_rate",
     "ROUTE_rate",
     "AIRLINE_ORIGIN_rate",
-    "ORIGIN_HOUR_rate"
+    "ORIGIN_HOUR_rate",
+    "DEST_HOUR_rate",
+    "AIRLINE_HOUR_rate"
   ],
   "target_encoding": {
     "groups": [
@@ -32,7 +60,9 @@
       "DEST",
       "ROUTE",
       "AIRLINE_ORIGIN",
-      "ORIGIN_HOUR"
+      "ORIGIN_HOUR",
+      "DEST_HOUR",
+      "AIRLINE_HOUR"
     ],
     "folds": 5,
     "smoothing": 50.0,
@@ -43,96 +73,212 @@
     "  model selection: fit (2019 - Jun 2022)": 705814,
     "  model selection: validation (Jul-Dec 2022)": 114055,
     "test (2023, also streamed)": 151476,
-    "delayed rate in training data": 0.1685
+    "delayed rate in training data": 0.1685,
+    "training years left out": []
   },
   "validation_jul_dec_2022": {
     "LogisticRegression": {
-      "auc_roc": 0.6511,
-      "auc_pr": 0.3133,
-      "accuracy": 0.6274,
-      "precision": 0.2851,
-      "recall": 0.5733,
-      "f1": 0.3808,
+      "auc_roc": 0.6646,
+      "auc_pr": 0.3367,
+      "accuracy": 0.6292,
+      "precision": 0.2915,
+      "recall": 0.598,
+      "f1": 0.392,
       "confusion_matrix": {
-        "tp": 13065,
-        "fp": 32767,
-        "tn": 58497,
-        "fn": 9726
+        "tp": 13630,
+        "fp": 33125,
+        "tn": 58139,
+        "fn": 9161
       },
       "rows": 114055,
-      "train_auc_roc": 0.6565,
-      "train_f1": 0.3407,
-      "train_seconds": 160.8
+      "train_auc_roc": 0.6796,
+      "train_f1": 0.3585,
+      "train_seconds": 287.0,
+      "best_threshold": 0.48,
+      "f1_at_best_threshold": 0.3933
     },
     "RandomForest": {
-      "auc_roc": 0.6516,
-      "auc_pr": 0.3165,
-      "accuracy": 0.6534,
-      "precision": 0.2964,
-      "recall": 0.5348,
-      "f1": 0.3814,
+      "auc_roc": 0.6647,
+      "auc_pr": 0.3427,
+      "accuracy": 0.6338,
+      "precision": 0.2943,
+      "recall": 0.5954,
+      "f1": 0.3939,
       "confusion_matrix": {
-        "tp": 12189,
-        "fp": 28930,
-        "tn": 62334,
-        "fn": 10602
+        "tp": 13569,
+        "fp": 32543,
+        "tn": 58721,
+        "fn": 9222
       },
       "rows": 114055,
-      "train_auc_roc": 0.6913,
-      "train_f1": 0.3661,
-      "train_seconds": 394.9
+      "train_auc_roc": 0.7157,
+      "train_f1": 0.3877,
+      "train_seconds": 558.6,
+      "best_threshold": 0.51,
+      "f1_at_best_threshold": 0.3941
     },
     "GBT": {
-      "auc_roc": 0.6502,
-      "auc_pr": 0.3149,
-      "accuracy": 0.6399,
-      "precision": 0.2904,
-      "recall": 0.5555,
-      "f1": 0.3814,
+      "auc_roc": 0.6676,
+      "auc_pr": 0.3469,
+      "accuracy": 0.6263,
+      "precision": 0.2916,
+      "recall": 0.6088,
+      "f1": 0.3943,
       "confusion_matrix": {
-        "tp": 12660,
-        "fp": 30938,
-        "tn": 60326,
-        "fn": 10131
+        "tp": 13875,
+        "fp": 33712,
+        "tn": 57552,
+        "fn": 8916
       },
       "rows": 114055,
-      "train_auc_roc": 0.686,
-      "train_f1": 0.3617,
-      "train_seconds": 561.6
+      "train_auc_roc": 0.7108,
+      "train_f1": 0.3806,
+      "train_seconds": 914.1,
+      "best_threshold": 0.51,
+      "f1_at_best_threshold": 0.3949
     }
   },
-  "best_model": "RandomForest",
+  "best_model": "GBT",
+  "decision_threshold": {
+    "value": 0.51,
+    "chosen_by": "highest F1 on Jul-Dec 2022",
+    "validation_curve": [
+      {
+        "threshold": 0.3,
+        "precision": 0.2194,
+        "recall": 0.9348,
+        "f1": 0.3553,
+        "accuracy": 0.3222,
+        "predicted_delayed": 0.8516
+      },
+      {
+        "threshold": 0.35,
+        "precision": 0.2324,
+        "recall": 0.8761,
+        "f1": 0.3673,
+        "accuracy": 0.3969,
+        "predicted_delayed": 0.7535
+      },
+      {
+        "threshold": 0.4,
+        "precision": 0.249,
+        "recall": 0.7968,
+        "f1": 0.3794,
+        "accuracy": 0.4792,
+        "predicted_delayed": 0.6394
+      },
+      {
+        "threshold": 0.45,
+        "precision": 0.2684,
+        "recall": 0.707,
+        "f1": 0.3891,
+        "accuracy": 0.5564,
+        "predicted_delayed": 0.5263
+      },
+      {
+        "threshold": 0.5,
+        "precision": 0.2916,
+        "recall": 0.6088,
+        "f1": 0.3943,
+        "accuracy": 0.6263,
+        "predicted_delayed": 0.4172
+      },
+      {
+        "threshold": 0.55,
+        "precision": 0.3202,
+        "recall": 0.5067,
+        "f1": 0.3924,
+        "accuracy": 0.6865,
+        "predicted_delayed": 0.3162
+      },
+      {
+        "threshold": 0.6,
+        "precision": 0.3537,
+        "recall": 0.4023,
+        "f1": 0.3764,
+        "accuracy": 0.7337,
+        "predicted_delayed": 0.2273
+      },
+      {
+        "threshold": 0.65,
+        "precision": 0.3861,
+        "recall": 0.2987,
+        "f1": 0.3368,
+        "accuracy": 0.7649,
+        "predicted_delayed": 0.1546
+      },
+      {
+        "threshold": 0.7,
+        "precision": 0.4276,
+        "recall": 0.2151,
+        "f1": 0.2862,
+        "accuracy": 0.7856,
+        "predicted_delayed": 0.1005
+      },
+      {
+        "threshold": 0.75,
+        "precision": 0.469,
+        "recall": 0.143,
+        "f1": 0.2191,
+        "accuracy": 0.7964,
+        "predicted_delayed": 0.0609
+      },
+      {
+        "threshold": 0.8,
+        "precision": 0.5255,
+        "recall": 0.0772,
+        "f1": 0.1347,
+        "accuracy": 0.8017,
+        "predicted_delayed": 0.0294
+      }
+    ]
+  },
   "test_2023": {
-    "auc_roc": 0.6571,
-    "auc_pr": 0.3511,
-    "accuracy": 0.6219,
-    "precision": 0.3147,
-    "recall": 0.5965,
-    "f1": 0.412,
+    "auc_roc": 0.6712,
+    "auc_pr": 0.3784,
+    "accuracy": 0.6143,
+    "precision": 0.3183,
+    "recall": 0.6451,
+    "f1": 0.4263,
     "confusion_matrix": {
-      "tp": 20069,
-      "fp": 43699,
-      "tn": 74132,
-      "fn": 13576
+      "tp": 21704,
+      "fp": 46482,
+      "tn": 71349,
+      "fn": 11941
+    },
+    "rows": 151476
+  },
+  "test_2023_at_threshold_0.5": {
+    "auc_roc": 0.6712,
+    "auc_pr": 0.3784,
+    "accuracy": 0.6011,
+    "precision": 0.3125,
+    "recall": 0.663,
+    "f1": 0.4248,
+    "confusion_matrix": {
+      "tp": 22307,
+      "fp": 49083,
+      "tn": 68748,
+      "fn": 11338
     },
     "rows": 151476
   },
   "train_2019_2022_out_of_fold": {
-    "auc_roc": 0.687,
-    "auc_pr": 0.3089,
-    "accuracy": 0.6506,
-    "precision": 0.2665,
-    "recall": 0.6126,
-    "f1": 0.3714,
+    "auc_roc": 0.7066,
+    "auc_pr": 0.345,
+    "accuracy": 0.6772,
+    "precision": 0.2844,
+    "recall": 0.6037,
+    "f1": 0.3866,
     "confusion_matrix": {
-      "tp": 84623,
-      "fp": 232951,
-      "tn": 448776,
-      "fn": 53519
+      "tp": 83400,
+      "fp": 209900,
+      "tn": 471827,
+      "fn": 54742
     },
     "rows": 819869
   },
-  "overfitting_gap_auc": 0.0299,
+  "overfitting_gap_auc": 0.0354,
   "test_baseline_always_on_time_accuracy": 0.7779,
   "v1_test_2023": {
     "auc_roc": 0.6459,
@@ -149,20 +295,43 @@
     },
     "rows": 151476
   },
-  "refit_seconds": 511.0,
+  "v2_test_2023": {
+    "auc_roc": 0.6571,
+    "auc_pr": 0.3511,
+    "accuracy": 0.6219,
+    "precision": 0.3147,
+    "recall": 0.5965,
+    "f1": 0.412,
+    "confusion_matrix": {
+      "tp": 20069,
+      "fp": 43699,
+      "tn": 74132,
+      "fn": 13576
+    },
+    "rows": 151476
+  },
+  "refit_seconds": 904.6,
   "feature_importances": {
-    "ORIGIN_HOUR_rate": 0.1898,
-    "DEP_HOUR": 0.1508,
-    "AIRLINE_ORIGIN_rate": 0.1393,
-    "ARR_HOUR": 0.1005,
-    "MONTH": 0.0855,
-    "ROUTE_rate": 0.0699,
-    "DEST_rate": 0.0635,
-    "AIRLINE_CODE": 0.0593,
-    "ORIGIN_rate": 0.043,
-    "CRS_ELAPSED_TIME": 0.0389,
-    "DISTANCE": 0.0353,
-    "DAY_OF_WEEK": 0.0242
+    "AIRLINE_CODE": 0.1385,
+    "MONTH": 0.1131,
+    "AIRLINE_HOUR_rate": 0.0951,
+    "DEP_DELAY_MEAN_24H": 0.0647,
+    "DEST_HOUR_rate": 0.0598,
+    "DEP_LATE_RATE_24H": 0.0584,
+    "DEP_N_24H": 0.0504,
+    "AIRLINE_ORIGIN_rate": 0.0469,
+    "ORIGIN_HOUR_rate": 0.0439,
+    "DAY_OF_WEEK": 0.0407,
+    "ORIGIN_rate": 0.0385,
+    "DEP_DELAY_MEAN_3H": 0.0384,
+    "DEST_rate": 0.0371,
+    "ROUTE_rate": 0.0359,
+    "DISTANCE": 0.0296,
+    "CRS_ELAPSED_TIME": 0.0289,
+    "DEP_HOUR": 0.0248,
+    "ARR_HOUR": 0.022,
+    "DEP_LATE_RATE_3H": 0.017,
+    "DEP_N_3H": 0.0163
   },
   "model_path": "/models/flight_delay_model"
 }
