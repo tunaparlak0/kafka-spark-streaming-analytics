@@ -6,22 +6,27 @@ Run (started automatically by docker compose as the `streaming` service):
 Every micro-batch (default: every 10 seconds):
   1. reads the new flight messages (JSON) from the Kafka topic,
   2. parses them into typed columns,
-  3. applies the saved PipelineModel, which runs the same pre-processing as in
+  3. computes the live airport features (features.py): how many flights left the
+     origin airport in the last 3 h / 24 h before the prediction time and how
+     late they were. The departures come from the flights of this batch and of
+     the earlier batches, read back from PostgreSQL (the last HISTORY_DAYS days),
+  4. applies the saved PipelineModel, which runs the same pre-processing as in
      training (date/time features, imputation, indexing, delay rates) and the
      classifier,
-  4. appends the predictions to the PostgreSQL table `predictions` and one row
+  5. appends the predictions to the PostgreSQL table `predictions` and one row
      with timing information to `batch_metrics`; the dashboard reads both.
 
-The messages also carry the actual outcome of each flight (ARR_DELAY, CANCELLED,
-DIVERTED). The model never sees these columns: they are only stored next to the
-prediction, so the dashboard can compare predictions with what really happened.
+The messages also carry the actual outcome of each flight (DEP_DELAY, ARR_DELAY,
+CANCELLED, DIVERTED). A flight's own outcome is never an input of its own
+prediction: ARR_DELAY is only stored for the live evaluation, and DEP_DELAY only
+counts for later flights, once the departure has happened (see features.py).
 
 Output is exactly-once: Spark replays a failed micro-batch with the same batch
 id, and the batch's old rows are deleted before it is written again.
 """
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from pyspark.ml import PipelineModel
 from pyspark.ml.functions import vector_to_array
@@ -29,6 +34,8 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import (DoubleType, IntegerType, LongType, StringType, StructField,
                                StructType, TimestampType)
+
+from features import EVENT_COLUMNS, HISTORY_DAYS, LIVE_FEATURES, add_live_features
 
 BOOTSTRAP = os.environ["KAFKA_BOOTSTRAP"]
 TOPIC = os.environ.get("KAFKA_TOPIC", "flights")
@@ -57,7 +64,7 @@ SCHEMA = StructType([
     StructField("CRS_ARR_TIME", DoubleType()),
     StructField("CRS_ELAPSED_TIME", DoubleType()),
     StructField("DISTANCE", DoubleType()),
-    # actual outcome: stored for live evaluation, never a model input
+    # actual outcome: never an input of the flight's own prediction
     StructField("DEP_DELAY", DoubleType()),
     StructField("ARR_DELAY", DoubleType()),
     StructField("CANCELLED", DoubleType()),
@@ -84,11 +91,22 @@ DDL = [
            distance       DOUBLE PRECISION,
            p_delay        DOUBLE PRECISION NOT NULL,  -- predicted probability of a delay
            prediction     INTEGER NOT NULL,           -- 1 = predicted delayed
+           dep_delay      DOUBLE PRECISION,           -- actual departure delay (minutes)
            arr_delay      DOUBLE PRECISION,           -- actual arrival delay (minutes)
            actual_delayed INTEGER,                    -- 1/0, NULL if cancelled or diverted
            cancelled      INTEGER,
-           diverted       INTEGER)""",
-    "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS seq BIGINT",   # tables made before seq existed
+           diverted       INTEGER,
+           dep_n_3h           DOUBLE PRECISION,  -- live airport features
+           dep_delay_mean_3h  DOUBLE PRECISION,
+           dep_late_rate_3h   DOUBLE PRECISION,
+           dep_n_24h          DOUBLE PRECISION,
+           dep_delay_mean_24h DOUBLE PRECISION,
+           dep_late_rate_24h  DOUBLE PRECISION)""",
+    # tables made by earlier versions of this job
+    *[f"ALTER TABLE predictions ADD COLUMN IF NOT EXISTS {c} {t}"
+      for c, t in [("seq", "BIGINT"), ("dep_delay", "DOUBLE PRECISION")]
+      + [(f.lower(), "DOUBLE PRECISION") for f in LIVE_FEATURES]],
+    "CREATE INDEX IF NOT EXISTS predictions_fl_date_idx ON predictions (fl_date)",
     "CREATE INDEX IF NOT EXISTS predictions_processed_at_idx ON predictions (processed_at)",
     "CREATE INDEX IF NOT EXISTS predictions_seq_idx ON predictions (seq)",
     "CREATE INDEX IF NOT EXISTS predictions_batch_id_idx ON predictions (batch_id)",
@@ -163,17 +181,41 @@ def predict(batch: DataFrame, batch_id: int, started: datetime) -> DataFrame:
         F.col("DISTANCE").alias("distance"),
         vector_to_array("probability")[1].alias("p_delay"),
         F.col("prediction").cast("int").alias("prediction"),
+        F.col("DEP_DELAY").alias("dep_delay"),
         F.col("ARR_DELAY").alias("arr_delay"),
         F.when(arrived, (F.col("ARR_DELAY") > DELAY_THRESHOLD_MIN).cast("int")).alias("actual_delayed"),
         F.col("CANCELLED").cast("int").alias("cancelled"),
         F.col("DIVERTED").cast("int").alias("diverted"),
+        *[F.col(c).alias(c.lower()) for c in LIVE_FEATURES],
     )
+
+
+def history(batch_id: int, first_day) -> DataFrame:
+    """Flights of the earlier batches whose departures can fall into this batch's windows."""
+    since = first_day - timedelta(days=HISTORY_DAYS)
+    sql = ('(SELECT seq AS "SEQ", origin AS "ORIGIN", to_char(fl_date, \'YYYY-MM-DD\') AS "FL_DATE", '
+           'crs_dep_time::float8 AS "CRS_DEP_TIME", dep_delay AS "DEP_DELAY", cancelled::float8 AS "CANCELLED" '
+           f"FROM predictions WHERE batch_id < {batch_id} AND fl_date >= DATE '{since.isoformat()}') AS history")
+    return spark.read.jdbc(PG_URL, sql, properties=PG_PROPS)
 
 
 def process_batch(batch: DataFrame, batch_id: int) -> None:
     started = datetime.now(timezone.utc)
     t0 = time.time()
-    preds = predict(batch, batch_id, started)
+    batch = batch.persist()   # read from Kafka once, used for the features and the predictions
+    try:
+        _process(batch, batch_id, started, t0)
+    finally:
+        batch.unpersist()
+
+
+def _process(batch: DataFrame, batch_id: int, started: datetime, t0: float) -> None:
+    first_day = batch.agg(F.min(F.to_date("FL_DATE"))).first()[0]
+    if first_day is None:
+        return
+    # departures of the earlier batches plus this batch's own flights
+    events = history(batch_id, first_day).unionByName(batch.select(*EVENT_COLUMNS))
+    preds = predict(add_live_features(batch, events), batch_id, started)
     # A micro-batch holds at most MAX_OFFSETS_PER_TRIGGER flights, so the predictions are
     # collected once. Every Spark job that touches the model ships it to the tasks again
     # (25.3 MiB of serialized trees; the saved model is 7.9 MB of compressed Parquet on disk);

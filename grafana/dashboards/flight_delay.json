@@ -857,6 +857,71 @@
       }
     },
     {
+      "type": "bargauge",
+      "title": "Airports right now: late departures in the last 3 hours",
+      "description": "Live airport feature of the model, for the 10 busiest origin airports in range: share of the departures in the 3 hours before the latest flight's prediction time that left more than 15 minutes late. Empty bar = no departure in that window.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "flights-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH recent AS (SELECT origin, seq, dep_late_rate_3h FROM predictions WHERE $__timeFilter(processed_at)), busiest AS (SELECT origin FROM recent GROUP BY origin ORDER BY count(*) DESC LIMIT 10) SELECT * FROM (SELECT DISTINCT ON (r.origin) r.origin AS \"airport\", r.dep_late_rate_3h AS \"late\" FROM recent r JOIN busiest b USING (origin) ORDER BY r.origin, r.seq DESC) t ORDER BY 2 DESC NULLS LAST"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "values": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^late$/"
+        }
+      },
+      "id": 13,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "flights-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
       "type": "table",
       "title": "Latest high-risk flights (predicted delay probability ≥ 60%)",
       "targets": [
@@ -948,7 +1013,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 27,
         "w": 24,
         "h": 9
       },

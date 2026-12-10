@@ -94,7 +94,7 @@ services:
       KAFKA_TOPIC: flights
       DATA_FILE: /data/processed/flights_1m.csv
       START_DATE: "2023-01-01"
-      RATE: "20"          # messages per second
+      RATE: "${PRODUCER_RATE:-20}"   # messages per second
       MAX_ROWS: "0"       # 0 = send all flights from START_DATE on
     volumes:
       - ./data:/data:ro
@@ -146,7 +146,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${GRAFANA_PORT:-3000}:3000"   # e.g. GRAFANA_PORT=3001 if port 3000 is taken
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
